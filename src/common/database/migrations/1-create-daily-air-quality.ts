@@ -1,4 +1,4 @@
-import { MigrationInterface, QueryRunner } from 'typeorm';
+import { MigrationInterface, QueryRunner } from 'typeorm'
 
 export class CreateDailyAirQuality1796112401282 implements MigrationInterface {
     public async up(queryRunner: QueryRunner): Promise<void> {
@@ -11,12 +11,12 @@ export class CreateDailyAirQuality1796112401282 implements MigrationInterface {
                 sample_count INTEGER NOT NULL,
                 CONSTRAINT "UQ_city_date" UNIQUE (city, date)
             );
-        `);
+        `)
     }
 
     public async down(queryRunner: QueryRunner): Promise<void> {
         await queryRunner.query(`
             DROP TABLE daily_air_quality;
-        `);
+        `)
     }
 }
