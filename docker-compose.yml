@@ -11,6 +11,28 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./docker/init/01-snapshot.sql:/docker-entrypoint-initdb.d/01-snapshot.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d clean_air_finder"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  app:
+      build: .
+      container_name: clean-air-app
+      ports:
+        - "127.0.0.1:3000:3000"
+      environment:
+        DB_HOST: postgres
+        DB_PORT: 5432
+        DB_USERNAME: postgres
+        DB_PASSWORD: postgres
+        DB_DATABASE: clean_air_finder
+        SENSOR_COMMUNITY_API_URL: https://data.sensor.community/airrohr/v1
+        SENSOR_COMMUNITY_ARCHIVE_URL: https://archive.sensor.community
+      depends_on:
+        postgres:
+          condition: service_healthy
 
 volumes:
   postgres_data:

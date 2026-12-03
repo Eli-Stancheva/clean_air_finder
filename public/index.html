@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Clean Air Finder </title>
+
+    <link rel="stylesheet" href="/styles.css">
+    <script src="/app.js" defer> </script>
+</head>
+
+<body>
+
+    <main class="container">
+
+        <header class="header">
+            <span class="eyebrow"> BULGARIA · AIR QUALITY </span>
+
+            <h1> Clean Air Finder </h1>
+            <p>
+                Discover which Bulgarian city had the
+                cleanest air over a selected period.
+            </p>
+        </header>
+
+        <section class="card">
+            <h2>Select a period </h2>
+
+            <form id="searchForm">
+                <div class="date-fields">
+                    <div class="form-group">
+                        <label for="from"> From date </label>
+                        <input type="date" id="from" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="to"> To date </label>
+                        <input type="date" id="to" required>
+                    </div>
+                </div>
+
+                <button type="submit" id="searchButton">
+                    Find cleanest city
+                </button>
+
+            </form>
+            <p id="loading" role="status" hidden>
+                Loading air quality data...
+            </p>
+
+            <p id="error" class="error" role="alert" hidden></p>
+        </section>
+
+        <section id="results" aria - live="polite" hidden>
+
+            <div class="winner">
+                <span>Cleanest city </span>
+
+                <h2 id="cleanestCity"></h2>
+
+                <p id="cleanestPm25" class="pm25"></p>
+
+                <span> Average PM2.5(µg / m³) </span>
+            </div>
+
+            <div class="card">
+                <h2>City ranking </h2>
+
+                <p id="selectedPeriod" class="muted"></p>
+
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Rank</th>
+                            <th>City</th>
+                            <th>Relative PM2.5</th>
+                            <th>PM2.5 (µg/m³)</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="rankingBody"></tbody>
+                </table>
+
+                <p class="muted">
+                    Lower PM2.5 values indicate cleaner air.
+                </p>
+            </div>
+
+        </section>
+
+        <footer>
+            Data provided by
+            <a href="https://sensor.community/" target="_blank" rel="noopener noreferrer">
+                Sensor.Community
+            </a>
+
+            <p> Outdoor particulate matter measurements </p>
+        </footer>
+
+    </main>
+
+</body>
+
+</html>
