@@ -1,6 +1,6 @@
 import { SensorDataValue } from "./SensorDataValue"
 
-export interface SensoreData {
+export interface SensorData {
     id: string
     timestamp: number
     sensor: {

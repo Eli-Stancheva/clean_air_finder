@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { AirQualityController } from './air-quality.controller';
+import { AirQualityController } from '../AirQualityController';
 
 describe('AirQualityController', () => {
   let controller: AirQualityController;

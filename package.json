@@ -17,16 +17,21 @@
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
-    "test:e2e": "jest --config ./test/jest-e2e.json"
+    "test:e2e": "jest --config ./test/jest-e2e.json",
+    "import:history": "ts-node src/scripts/import_history.ts"
   },
   "dependencies": {
+    "@date-fns/utc": "^2.1.1",
     "@nestjs/common": "^10.0.0",
     "@nestjs/config": "^3.3.0",
     "@nestjs/core": "^10.0.0",
     "@nestjs/platform-express": "^10.0.0",
     "@nestjs/typeorm": "^10.0.2",
     "csv-parse": "^7.0.3",
+    "date-fns": "^4.4.0",
     "dotenv": "^18.0.10",
+    "haversine-distance": "^1.2.4",
+    "p-limit": "^3.1.0",
     "pg": "^8.23.1",
     "reflect-metadata": "^0.2.0",
     "rxjs": "^7.8.1",
