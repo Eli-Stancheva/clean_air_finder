@@ -10,6 +10,7 @@ services:
       - "127.0.0.1:5433:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ./docker/init/01-snapshot.sql:/docker-entrypoint-initdb.d/01-snapshot.sql:ro
 
 volumes:
   postgres_data:

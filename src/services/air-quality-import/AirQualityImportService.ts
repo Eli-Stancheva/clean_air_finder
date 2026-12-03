@@ -14,6 +14,7 @@ import { DailyAirQualityEntity, ImportHistoryEntity } from '../../common/databas
 export class AirQualityImportService {
     private readonly logger = new Logger(AirQualityImportService.name)
     private readonly concurrency = 5
+    private isImportRunning = false
 
     constructor(
         private readonly dataValidator: AirQualityDataValidator,
@@ -143,6 +144,35 @@ export class AirQualityImportService {
         return Array.from(dailyAggregations.values())
     }
 
+    async importHistoricalData(limit?: number): Promise<void> {
+        if (this.isImportRunning) {
+            this.logger.warn('Import is already running. Skipping.')
+            return
+        }
+
+        this.isImportRunning = true
+
+        try {
+            const dates = (await this.getDatesToImport()).slice(0, limit)
+
+            if (!dates.length) {
+                return
+            }
+
+            const sensors = await this.getEligibleSensors()
+
+            for (const date of dates) {
+                try {
+                    await this.importDay(date, sensors)
+                } catch (error) {
+                    this.logger.error(`Historical import failed for ${date}`)
+                }
+            }
+        } catch (error) {
+            this.isImportRunning = false
+        }
+    }
+
     private aggregateMeasurements(records: SensorCsvData[]): { pm25Sum: number, sampleCount: number } {
         let pm25Sum = 0
         let sampleCount = 0
@@ -214,23 +244,5 @@ export class AirQualityImportService {
         const importedDateSet = new Set(importedDates.map(record => record.date))
 
         return dates.filter(date => !importedDateSet.has(date))
-    }
-
-    async importHistoricalData(limit?: number): Promise<void> {
-        const dates = (await this.getDatesToImport()).slice(0, limit)
-
-        if (!dates.length) {
-            return
-        }
-
-        const sensors = await this.getEligibleSensors()
-
-        for (const date of dates) {
-            try {
-                await this.importDay(date, sensors)
-            } catch (error) {
-                this.logger.error(`Historical import failed for ${date}`)
-            }
-        }
     }
 }
