@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict Qwjr1dbsVzDw19azmbbyHCPxHyLdco3catRFky6diNAOlqKA3mCb7jBhIcy6hbi
+\restrict wodZtMjGZN82BMaKMwL5u5tRxuSjAm95W5YdbJlXqOTZXCX6Y9QFH1MtNSOwiTz
 
 -- Dumped from database version 16.16 (Debian 16.16-1.pgdg13+1)
 -- Dumped by pg_dump version 16.16 (Debian 16.16-1.pgdg13+1)
@@ -605,6 +605,11 @@ COPY public.daily_air_quality (id, city, date, pm25_sum, sample_count) FROM stdi
 465	Varna	2026-11-26	63357.38000000002	10891
 466	Burgas	2026-11-26	70620.26000000001	3477
 467	Ruse	2026-11-26	36921.92000000001	3367
+468	Sofia	2026-12-03	2708884.059999644	133294
+469	Plovdiv	2026-12-03	1115156.7599999532	20342
+470	Varna	2026-12-03	113702.0100000008	10913
+471	Burgas	2026-12-03	25459.419999999922	3468
+472	Ruse	2026-12-03	48144.57999999983	3054
 \.
 
 
@@ -705,6 +710,7 @@ COPY public.import_history (id, date, status, imported_at, error_message) FROM s
 178	2026-11-23	SUCCESS	2026-12-03 11:18:33.57+00	\N
 120	2026-10-25	SUCCESS	2026-12-03 11:14:20.929+00	\N
 184	2026-11-26	SUCCESS	2026-12-03 11:19:40.961+00	\N
+208	2026-12-03	SUCCESS	2026-12-04 09:33:30.735+00	\N
 \.
 
 
@@ -722,14 +728,14 @@ COPY public.migrations (id, "timestamp", name) FROM stdin;
 -- Name: daily_air_quality_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.daily_air_quality_id_seq', 467, true);
+SELECT pg_catalog.setval('public.daily_air_quality_id_seq', 472, true);
 
 
 --
 -- Name: import_history_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.import_history_id_seq', 207, true);
+SELECT pg_catalog.setval('public.import_history_id_seq', 209, true);
 
 
 --
@@ -783,5 +789,5 @@ ALTER TABLE ONLY public.import_history
 -- PostgreSQL database dump complete
 --
 
-\unrestrict Qwjr1dbsVzDw19azmbbyHCPxHyLdco3catRFky6diNAOlqKA3mCb7jBhIcy6hbi
+\unrestrict wodZtMjGZN82BMaKMwL5u5tRxuSjAm95W5YdbJlXqOTZXCX6Y9QFH1MtNSOwiTz
 
