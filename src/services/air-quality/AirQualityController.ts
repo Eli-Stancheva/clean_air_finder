@@ -1,7 +1,6 @@
 import { Controller, Get, Query } from '@nestjs/common'
-import { AirQualityService } from './AirQualityService'
-import { DailyAirQualityEntity } from 'src/common/database/entities'
 import { AirQualityResponse } from './models'
+import { AirQualityService } from './AirQualityService'
 
 @Controller('air-quality')
 export class AirQualityController {

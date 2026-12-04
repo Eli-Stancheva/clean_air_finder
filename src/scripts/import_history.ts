@@ -1,5 +1,5 @@
 import { NestFactory } from '@nestjs/core'
-import { AppModule } from '../app.module'
+import { AppModule } from '../AppModule'
 import { AirQualityImportService } from '../services/air-quality-import/AirQualityImportService'
 
 async function bootstrap(): Promise<void> {

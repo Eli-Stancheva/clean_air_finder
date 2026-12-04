@@ -1,19 +1,15 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common'
-import { Between, Repository } from 'typeorm'
-import { InjectRepository } from '@nestjs/typeorm'
 import { CITIES } from '../../common/constants'
 import { DateUtils } from '../../common/utils'
 import { AirQualityResponse, CityAirQuality } from './models'
-import { ImportHistoryEntity, DailyAirQualityEntity } from '../../common/database/entities'
-import { ImportStatus } from '../../common/models'
+import { DailyAirQualityEntity } from '../../common/database/entities'
+import { DailyAirQualityRepository, ImportHistoryRepository } from '../../common/database/repositories'
 
 @Injectable()
 export class AirQualityService {
     constructor(
-        @InjectRepository(DailyAirQualityEntity)
-        private readonly dailyAirQualityRepository: Repository<DailyAirQualityEntity>,
-        @InjectRepository(ImportHistoryEntity)
-        private readonly importHistoryRepository: Repository<ImportHistoryEntity>
+        private readonly importHistoryRepository: ImportHistoryRepository,
+        private readonly dailyAirQualityRepository: DailyAirQualityRepository,
     ) { }
 
     async getAirQuality(from: string, to: string): Promise<AirQualityResponse> {
@@ -21,9 +17,7 @@ export class AirQualityService {
 
         await this.validateAvailableData(from, to)
 
-        const dailyAirQuality = await this.dailyAirQualityRepository.find({
-            where: { date: Between(from, to) }
-        })
+        const dailyAirQuality = await this.dailyAirQualityRepository.findByPeriod(from, to)
 
         const ranking = this.calculateRanking(dailyAirQuality)
         const cleanestCity = ranking.find(city => city.pm25 !== null)
@@ -68,12 +62,7 @@ export class AirQualityService {
 
     private async validateAvailableData(from: string, to: string) {
         const expectedDays = DateUtils.getDaysBetween(from, to)
-        const importedDays = await this.importHistoryRepository.count({
-            where: {
-                date: Between(from, to),
-                status: ImportStatus.success
-            }
-        })
+        const importedDays = await this.importHistoryRepository.countImportedDaysBetween(from, to)
 
         if (importedDays !== expectedDays) {
             throw new NotFoundException(`Data is unavailable for the entire requested period.`)

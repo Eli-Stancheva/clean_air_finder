@@ -1,6 +1,6 @@
 import { join } from 'path'
 import { Logger } from '@nestjs/common'
-import { AppModule } from './app.module'
+import { AppModule } from './AppModule'
 import { NestFactory } from '@nestjs/core'
 import { NestExpressApplication } from '@nestjs/platform-express'
 import { AirQualityImportService } from './services/air-quality-import'

@@ -17,6 +17,5 @@ export interface SensorData {
         latitude: string
         longitude: string
     }
-
     sensorDataValues: SensorDataValue[]
 }

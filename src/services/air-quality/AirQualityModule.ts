@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm'
 import { AirQualityService } from './AirQualityService'
 import { AirQualityController } from './AirQualityController'
 import { DailyAirQualityEntity, ImportHistoryEntity } from '../../common/database/entities'
+import { DailyAirQualityRepository, ImportHistoryRepository } from '../../common/database/repositories'
 
 @Module({
   imports: [
@@ -10,7 +11,11 @@ import { DailyAirQualityEntity, ImportHistoryEntity } from '../../common/databas
       ImportHistoryEntity,
       DailyAirQualityEntity,
     ])],
-  providers: [AirQualityService],
+  providers: [
+    AirQualityService,
+    ImportHistoryRepository,
+    DailyAirQualityRepository,
+  ],
   controllers: [AirQualityController]
 })
 export class AirQualityModule { }

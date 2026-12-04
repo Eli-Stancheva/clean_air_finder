@@ -1,38 +1,33 @@
 import pLimit from 'p-limit'
-import { Between, Repository } from 'typeorm'
-import { InjectRepository } from '@nestjs/typeorm'
 import { Injectable, Logger } from '@nestjs/common'
 import { DateUtils } from '../../common/utils'
 import { ImportStatus } from '../../common/models'
 import { DailyCityAggregation, EligibleSensor } from './models'
 import { AirQualityDataValidator } from './AirQualityDataValidator'
-import { SensorCsvData } from '../../clients/sensor-community/models'
 import { SensorCommunityApiClient } from '../../clients/sensor-community'
-import { DailyAirQualityEntity, ImportHistoryEntity } from '../../common/database/entities'
+import { IMPORT_CONCURRENCY } from '../../clients/sensor-community/constants'
+import { DailyAirQualityRepository, ImportHistoryRepository } from '../../common/database/repositories'
 
 @Injectable()
 export class AirQualityImportService {
     private readonly logger = new Logger(AirQualityImportService.name)
-    private readonly concurrency = 5
     private isImportRunning = false
 
     constructor(
         private readonly dataValidator: AirQualityDataValidator,
+        private readonly importHistoryRepository: ImportHistoryRepository,
         private readonly sensorCommunityApiClient: SensorCommunityApiClient,
-        @InjectRepository(DailyAirQualityEntity)
-        private readonly dailyAirQualityRepository: Repository<DailyAirQualityEntity>,
-        @InjectRepository(ImportHistoryEntity)
-        private readonly importHistoryRepository: Repository<ImportHistoryEntity>
+        private readonly dailyAirQualityRepository: DailyAirQualityRepository,
     ) { }
 
     async importDay(date: string, sensors: EligibleSensor[]): Promise<void> {
-        if (await this.isDateImported(date)) {
+        if (await this.importHistoryRepository.isDateImported(date)) {
             this.logger.log(`Date ${date} is already imported. Skipping.`)
             return
         }
 
         this.logger.log(`Starting import for date: ${date}`)
-        await this.updateImportStatus(date, ImportStatus.pending)
+        await this.importHistoryRepository.updateImportStatus(date, ImportStatus.pending)
 
         try {
             const dailyAggregations = await this.aggregateDay(date, sensors)
@@ -42,22 +37,14 @@ export class AirQualityImportService {
             }
 
             await this.dailyAirQualityRepository.manager.transaction(async manager => {
-                await manager.upsert(DailyAirQualityEntity, dailyAggregations, ['city', 'date'])
-                await manager.upsert(ImportHistoryEntity,
-                    {
-                        date,
-                        status: ImportStatus.success,
-                        importedAt: new Date(),
-                        errorMessage: null
-                    },
-                    ['date']
-                )
+                await this.dailyAirQualityRepository.updateDailyAggregations(dailyAggregations, manager)
+                await this.importHistoryRepository.updateImportStatus(date, ImportStatus.success, undefined, manager)
             })
 
             this.logger.log(`Successfully imported ${dailyAggregations.length} city aggregations for ${date}`)
         } catch (error) {
             const errorMessage = error instanceof Error ? error.message : String(error)
-            await this.updateImportStatus(date, ImportStatus.failed, errorMessage)
+            await this.importHistoryRepository.updateImportStatus(date, ImportStatus.failed, errorMessage)
             this.logger.error(`Import failed for ${date}: ${errorMessage}`)
             throw error
         }
@@ -72,67 +59,32 @@ export class AirQualityImportService {
                 continue
             }
 
-            const location = this.dataValidator.resolveCityLocation(data.location.latitude, data.location.longitude)
+            const { sensor, location } = data
 
-            if (!location) {
+            const cityLocation = this.dataValidator.resolveCityLocation(location.latitude, location.longitude)
+
+            if (!cityLocation) {
                 continue
             }
 
-            eligibleSensors.set(data.sensor.id, {
-                sensorId: data.sensor.id,
-                sensorType: data.sensor.sensorType.name,
-                latitude: location.latitude,
-                longitude: location.longitude,
-                city: location.city.name
+            eligibleSensors.set(sensor.id, {
+                sensorId: sensor.id,
+                sensorType: sensor.sensorType.name,
+                latitude: cityLocation.latitude,
+                longitude: cityLocation.longitude,
+                city: cityLocation.city.name
             })
-
         }
-        return Array.from(eligibleSensors.values())
+
+        return [...eligibleSensors.values()]
     }
 
-    async aggregateDay(
-        date: string,
-        sensors: EligibleSensor[]
-    ): Promise<DailyCityAggregation[]> {
+    async aggregateDay(date: string, sensors: EligibleSensor[]): Promise<DailyCityAggregation[]> {
         const dailyAggregations = new Map<string, DailyCityAggregation>()
-        const limit = pLimit(this.concurrency)
+        const limit = pLimit(IMPORT_CONCURRENCY)
 
         const results = await Promise.allSettled(
-            sensors.map(sensor => limit(async () => {
-                const records = await this.sensorCommunityApiClient
-                    .getHistoricalSensorData(
-                        date,
-                        sensor.sensorId,
-                        sensor.sensorType
-                    )
-
-                if (!records?.length) {
-                    return
-                }
-
-                const groupedRecords = this.groupMeasurementsByCity(records, date)
-
-                for (const [city, cityRecords] of groupedRecords) {
-                    const { sampleCount, pm25Sum } =
-                        this.aggregateMeasurements(cityRecords)
-
-                    if (sampleCount === 0) {
-                        continue
-                    }
-
-                    const cityAggregation = dailyAggregations.get(city) ?? {
-                        city,
-                        date,
-                        pm25Sum: 0,
-                        sampleCount: 0
-                    }
-
-                    cityAggregation.pm25Sum += pm25Sum
-                    cityAggregation.sampleCount += sampleCount
-
-                    dailyAggregations.set(city, cityAggregation)
-                }
-            }))
+            sensors.map(sensor => limit(() => this.aggregateSensor(date, sensor, dailyAggregations)))
         )
 
         for (const result of results) {
@@ -141,7 +93,7 @@ export class AirQualityImportService {
             }
         }
 
-        return Array.from(dailyAggregations.values())
+        return [...dailyAggregations.values()]
     }
 
     async importHistoricalData(limit?: number): Promise<void> {
@@ -168,79 +120,56 @@ export class AirQualityImportService {
                     this.logger.error(`Historical import failed for ${date}`)
                 }
             }
-        } catch (error) {
+        } finally {
             this.isImportRunning = false
         }
     }
 
-    private aggregateMeasurements(records: SensorCsvData[]): { pm25Sum: number, sampleCount: number } {
-        let pm25Sum = 0
-        let sampleCount = 0
+    private async aggregateSensor(date: string, sensor: EligibleSensor, dailyAggregations: Map<string, DailyCityAggregation>): Promise<void> {
+        const records = await this.sensorCommunityApiClient.getHistoricalSensorData(date, sensor.sensorId, sensor.sensorType)
 
-        for (const record of records) {
-            const pm25 = this.dataValidator.parsePm25(record.P2)
-            if (pm25 === null) {
-                continue
-            }
-
-            pm25Sum += pm25
-            sampleCount++
+        if (!records?.length) {
+            return
         }
 
-        return { pm25Sum, sampleCount }
-    }
-
-    private groupMeasurementsByCity(records: SensorCsvData[], date: string): Map<string, SensorCsvData[]> {
-        const groupedRecords = new Map<string, SensorCsvData[]>()
-
         for (const record of records) {
-            if (!record.timestamp?.startsWith(`${date}`)) {
+            const { timestamp, latitude, longitude, P2 } = record
+
+            if (!timestamp?.startsWith(date)) {
                 continue
             }
 
-            const location = this.dataValidator.resolveCityLocation(record.latitude, record.longitude)
+            const location = this.dataValidator.resolveCityLocation(latitude, longitude)
+
             if (!location) {
                 continue
             }
 
-            const cityName = location.city.name
-            const cityRecords = groupedRecords.get(cityName) ?? []
-            cityRecords.push(record)
-            groupedRecords.set(cityName, cityRecords)
+            const pm25 = this.dataValidator.parsePm25(P2)
+
+            if (pm25 === null) {
+                continue
+            }
+
+            const city = location.city.name
+
+            const cityAggregation = dailyAggregations.get(city) ?? {
+                city,
+                date,
+                pm25Sum: 0,
+                sampleCount: 0
+            }
+
+            cityAggregation.pm25Sum += pm25
+            cityAggregation.sampleCount++
+
+            dailyAggregations.set(city, cityAggregation)
         }
-
-        return groupedRecords
-    }
-
-    //todo maybe move to another class connected with ImportHistory table 
-    private async isDateImported(date: string): Promise<boolean> {
-        const history = await this.importHistoryRepository.findOneBy({ date, status: ImportStatus.success })
-        return history !== null
-    }
-
-    //todo maybe move to another class connected with ImportHistory table 
-    private async updateImportStatus(date: string, status: ImportStatus, errorMessage: string | null = null): Promise<void> {
-        await this.importHistoryRepository.upsert({
-            date,
-            status,
-            importedAt: status === ImportStatus.success ? new Date() : null,
-            errorMessage
-        }, ['date'])
     }
 
     private async getDatesToImport(): Promise<string[]> {
         const dates = DateUtils.getLastThreeMonthsDates()
-
-        const importedDates = await this.importHistoryRepository.find({
-            select: {
-                date: true
-            },
-            where: {
-                status: ImportStatus.success,
-                date: Between(dates[0], dates[dates.length - 1])
-            }
-        })
-
+        const importedDates = await this.importHistoryRepository.findByStatusAndDateBetween(dates[0], dates[dates.length - 1], ImportStatus.success)
         const importedDateSet = new Set(importedDates.map(record => record.date))
 
         return dates.filter(date => !importedDateSet.has(date))

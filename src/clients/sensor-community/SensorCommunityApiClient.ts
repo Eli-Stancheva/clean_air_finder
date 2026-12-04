@@ -1,15 +1,15 @@
 import { parse } from 'csv-parse/sync'
-import { Injectable, Logger } from "@nestjs/common"
 import { ConfigService } from "@nestjs/config"
+import { Injectable, Logger } from "@nestjs/common"
 import { SensorCsvData, SensorData } from "./models"
+import { SensorDataMapper } from './SensorDataMapper'
+import { MAX_ATTEMPTS, REQUEST_TIMEOUT, REQUIRED_CSV_COLUMNS, RETRY_DELAY } from './constants'
 
 @Injectable()
 export class SensorCommunityApiClient {
     private readonly apiUrl: string
     private readonly archiveUrl: string
-    private readonly requestTimeout = 30000 // 30 seconds
-    private readonly maxAttempts = 4
-    private readonly retryDelay = 2000
+
     private readonly logger = new Logger(SensorCommunityApiClient.name)
 
     constructor(private readonly configService: ConfigService) {
@@ -19,7 +19,7 @@ export class SensorCommunityApiClient {
 
     async getCurrentSensorData(): Promise<SensorData[]> {
         const url = `${this.apiUrl}/filter/country=BG`
-        const { response, body } = await this.fetchWithTimeout(url)
+        const { response, body } = await this.fetchWithRetry(url)
 
         this.validateApiResponse(response, url)
 
@@ -28,13 +28,13 @@ export class SensorCommunityApiClient {
             throw new Error(`Unexpected response format for current sensor data: ${JSON.stringify(data)}`)
         }
 
-        return data.map(record => this.mapSensorData(record))
+        return data.map(record => SensorDataMapper.mapSensorData(record))
     }
 
 
     async getHistoricalSensorData(date: string, sensorId: number, sensorType: string): Promise<SensorCsvData[] | null> {
         const url = `${this.archiveUrl}/${date}/${date}_${sensorType.toLowerCase()}_sensor_${sensorId}.csv`
-        const { response, body } = await this.fetchWithTimeout(url)
+        const { response, body } = await this.fetchWithRetry(url)
 
         if (response.status === 404) {
             this.logger.warn(`Historical sensor data not found for date: ${date}, sensorId: ${sensorId}, sensorType: ${sensorType}`)
@@ -45,24 +45,23 @@ export class SensorCommunityApiClient {
         return this.parseCsv(body)
     }
 
-    private async fetchWithTimeout(url: string): Promise<{ response: Response, body: string }> {
-        for (let attempt = 1; attempt <= this.maxAttempts; attempt++) {
+    private async fetchWithRetry(url: string): Promise<{ response: Response, body: string }> {
+        for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
             try {
-                const response = await fetch(url, { signal: AbortSignal.timeout(this.requestTimeout) })
+                const response = await fetch(url, { signal: AbortSignal.timeout(REQUEST_TIMEOUT) })
                 const body = await response.text()
                 return { response, body }
             } catch (error) {
-                if (attempt === this.maxAttempts) {
+                if (attempt === MAX_ATTEMPTS) {
                     throw error
                 }
 
-                this.logger.warn(`Request failed. Attempt ${attempt}/${this.maxAttempts}. URL: ${url}`)
+                this.logger.warn(`Request failed. Attempt ${attempt}/${MAX_ATTEMPTS}. URL: ${url}`)
 
-                await new Promise(resolve => setTimeout(resolve, this.retryDelay))
+                await new Promise(resolve => setTimeout(resolve, RETRY_DELAY))
             }
         }
         throw new Error(`Request failed: ${url}`)
-
     }
 
     private validateApiResponse(response: Response, url: string): void {
@@ -73,57 +72,24 @@ export class SensorCommunityApiClient {
 
     private parseCsv(csv: string): SensorCsvData[] {
         const records: Record<string, string>[] = parse(csv, {
-            columns: (headers: string[]) => this.validateHeaders(headers), delimiter: ';', skip_empty_lines: true, trim: true, bom: true,
+            columns: (headers: string[]) =>
+                this.validateHeaders(headers),
+            delimiter: ';',
+            skip_empty_lines: true,
+            trim: true,
+            bom: true,
         })
 
-        return records.map(row => this.mapCsvRecord(row))
+        return records.map(row => SensorDataMapper.mapCsvRecord(row))
     }
 
     private validateHeaders(headers: string[]): string[] {
-        const requiredColumns = ['sensor_id', 'sensor_type', 'location', 'lat', 'lon', 'timestamp', 'P2']
-        const missingColumns = requiredColumns.filter(col => !headers.includes(col))
+        const missingColumns = REQUIRED_CSV_COLUMNS.filter(col => !headers.includes(col))
 
         if (missingColumns.length > 0) {
             throw new Error(`Missing required columns in CSV: ${missingColumns.join(', ')}`)
         }
 
         return headers
-    }
-
-    private mapCsvRecord(row: Record<string, string>): SensorCsvData {
-        return {
-            sensorId: row.sensor_id,
-            sensorType: row.sensor_type,
-            location: row.location,
-            latitude: row.lat,
-            longitude: row.lon,
-            timestamp: row.timestamp,
-            P2: row.P2,
-        }
-    }
-
-    private mapSensorData(data): SensorData {
-        return {
-            id: data.id,
-            timestamp: data.timestamp,
-            sensor: {
-                id: data.sensor.id,
-                sensorType: {
-                    id: data.sensor.sensor_type.id,
-                    name: data.sensor.sensor_type.name
-                }
-            },
-            location: {
-                id: data.location.id,
-                indoor: data.location.indoor,
-                country: data.location.country,
-                latitude: data.location.latitude,
-                longitude: data.location.longitude
-            },
-            sensorDataValues: data.sensordatavalues.map(value => ({
-                valueType: value.value_type,
-                value: value.value
-            }))
-        }
     }
 }

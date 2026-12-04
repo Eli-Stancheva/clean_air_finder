@@ -2,10 +2,11 @@ import { Module } from '@nestjs/common'
 import { TypeOrmModule } from '@nestjs/typeorm'
 import { ScheduleModule } from '@nestjs/schedule'
 import { AirQualityImportService } from './AirQualityImportService'
-import { SensorCommunityModule } from '../../clients/sensor-community'
+import { SensorCommunityApiClient, SensorCommunityModule } from '../../clients/sensor-community'
 import { AirQualityDataValidator } from './AirQualityDataValidator'
 import { DailyAirQualityEntity, ImportHistoryEntity } from '../../common/database/entities'
 import { AirQualityImportScheduler } from './cronJob/AirQualityImportScheduler'
+import { DailyAirQualityRepository, ImportHistoryRepository } from 'src/common/database/repositories'
 
 @Module({
   imports: [
@@ -20,6 +21,8 @@ import { AirQualityImportScheduler } from './cronJob/AirQualityImportScheduler'
     AirQualityImportService,
     AirQualityDataValidator,
     AirQualityImportScheduler,
+    ImportHistoryRepository,
+    DailyAirQualityRepository,
   ]
 })
 export class AirQualityImportModule { }

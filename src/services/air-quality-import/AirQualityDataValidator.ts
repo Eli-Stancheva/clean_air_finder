@@ -1,7 +1,7 @@
+import { City } from "../../common/models"
+import { calculateDistanceInKm } from "../../common/utils"
 import { CITIES, CITY_RADIUS_KM } from "../../common/constants"
 import { SensorData } from "../../clients/sensor-community/models"
-import { calculateDistanceInKm } from "../../common/utils"
-import { City } from "../../common/models"
 
 export class AirQualityDataValidator {
     isOutdoorSensor(data: SensorData): boolean {
@@ -19,14 +19,15 @@ export class AirQualityDataValidator {
     }
 
     findMatchingCity(latitude: number, longitude: number): City | undefined {
-        return CITIES.find(city =>
-            calculateDistanceInKm(
-                city.latitude,
-                city.longitude,
-                latitude,
-                longitude
-            ) <= CITY_RADIUS_KM
-        )
+        for (const city of CITIES) {
+            const distance = calculateDistanceInKm(city.latitude, city.longitude, latitude, longitude)
+
+            if (distance <= CITY_RADIUS_KM) {
+                return city
+            }
+        }
+
+        return undefined
     }
 
     isValidPm25(value: number): boolean {
