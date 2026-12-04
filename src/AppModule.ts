@@ -7,11 +7,10 @@ import { AirQualityImportModule } from './services/air-quality-import/AirQuality
 
 @Module({
   imports: [
-    AirQualityModule,
+    HealthModule,
     DatabaseModule,
-    SensorCommunityModule,
+    AirQualityModule,
     AirQualityImportModule,
-    HealthModule
   ],
 })
 export class AppModule { }

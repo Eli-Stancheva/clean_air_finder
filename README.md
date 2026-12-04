@@ -242,8 +242,16 @@ The measurement-weighted average for the entire period is:
 Storing both the sum and the sample count avoids the loss of
 information that would occur if only daily averages were stored.
 
+Only cities with valid measurements for every day in the requested
+period are eligible for ranking.
+
 Cities are ranked in ascending order of average PM2.5 concentration.
-The city with the lowest available average is considered the cleanest.
+The city with the lowest average is considered the cleanest.
+
+Cities with incomplete daily coverage are placed at the end of
+the ranking with a null PM2.5 value.
+
+If no city has complete daily coverage, the API returns HTTP 404.
 
 ### Database Snapshot
 
@@ -330,6 +338,7 @@ The tests cover:
 - Import status handling.
 - External API communication and error handling.
 - Database health checks.
+- Handling cities with incomplete daily data coverage.
 
 External API and database dependencies are mocked during unit testing.
 
@@ -366,8 +375,10 @@ connectivity check.
 - Each valid measurement has equal weight in the final average.
   Sensors with higher reporting frequencies therefore contribute
   more measurements.
-- A successful daily import does not necessarily guarantee complete
-  measurement coverage for every city or hour.
+- A city must have valid measurements for every day of the selected
+  period to be eligible for ranking.
+- Complete daily coverage does not guarantee complete hourly
+  measurement coverage.
 - Historical data availability depends on the external archive.
 - The import execution guard assumes a single application instance.
 - Results represent available community sensor measurements rather

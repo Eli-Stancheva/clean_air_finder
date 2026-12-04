@@ -18,8 +18,8 @@ export class AirQualityService {
         await this.validateAvailableData(from, to)
 
         const dailyAirQuality = await this.dailyAirQualityRepository.findByPeriod(from, to)
-
-        const ranking = this.calculateRanking(dailyAirQuality)
+        const expectedDays = DateUtils.getDaysBetween(from, to)
+        const ranking = this.calculateRanking(dailyAirQuality, expectedDays)
         const cleanestCity = ranking.find(city => city.pm25 !== null)
 
         if (!cleanestCity) {
@@ -29,9 +29,16 @@ export class AirQualityService {
         return { from, to, cleanestCity, ranking }
     }
 
-    private calculateRanking(records: DailyAirQualityEntity[]): CityAirQuality[] {
+    private calculateRanking(records: DailyAirQualityEntity[], expectedDays: number): CityAirQuality[] {
         const ranking = CITIES.map(city => {
-            const cityRecords = records.filter(record => record.city === city.name)
+            const cityRecords = records.filter(record => record.city === city.name && record.sampleCount > 0)
+
+            if (cityRecords.length !== expectedDays) {
+                return {
+                    city: city.name,
+                    pm25: null
+                }
+            }
 
             let pm25Sum = 0
             let sampleCount = 0

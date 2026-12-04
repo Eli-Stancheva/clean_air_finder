@@ -34,24 +34,19 @@ export class AirQualityDataValidator {
         return Number.isFinite(value) && value >= 0
     }
 
-    resolveCityLocation(rawLatitude: string, rawLongitude: string): { latitude: number, longitude: number, city: City } | null {
-        if (!rawLatitude?.trim() || !rawLongitude?.trim()) {
+    resolveCity(latitude: string, longitude: string): City | null {
+        if (!latitude?.trim() || !longitude?.trim()) {
             return null
         }
 
-        const latitude = Number(rawLatitude)
-        const longitude = Number(rawLongitude)
+        const lat = Number(latitude)
+        const lon = Number(longitude)
 
-        if (!this.hasValidCoordinates(latitude, longitude)) {
+        if (!this.hasValidCoordinates(lat, lon)) {
             return null
         }
 
-        const city = this.findMatchingCity(latitude, longitude)
-        if (!city) {
-            return null
-        }
-
-        return { latitude, longitude, city }
+        return this.findMatchingCity(lat, lon) ?? null
     }
 
     parsePm25(rawValue: string): number | null {

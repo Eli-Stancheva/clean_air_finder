@@ -68,9 +68,6 @@ describe(AirQualityImportService, () => {
         return {
             sensorId,
             sensorType: 'SDS011',
-            latitude: 42.6977,
-            longitude: 23.3219,
-            city: 'Sofia'
         }
     }
 

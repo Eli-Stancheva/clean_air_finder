@@ -61,18 +61,15 @@ export class AirQualityImportService {
 
             const { sensor, location } = data
 
-            const cityLocation = this.dataValidator.resolveCityLocation(location.latitude, location.longitude)
+            const city = this.dataValidator.resolveCity(location.latitude, location.longitude)
 
-            if (!cityLocation) {
+            if (!city) {
                 continue
             }
 
             eligibleSensors.set(sensor.id, {
                 sensorId: sensor.id,
                 sensorType: sensor.sensorType.name,
-                latitude: cityLocation.latitude,
-                longitude: cityLocation.longitude,
-                city: cityLocation.city.name
             })
         }
 
@@ -96,7 +93,7 @@ export class AirQualityImportService {
         return [...dailyAggregations.values()]
     }
 
-    async importHistoricalData(limit?: number): Promise<void> {
+    async importHistoricalData(): Promise<void> {
         if (this.isImportRunning) {
             this.logger.warn('Import is already running. Skipping.')
             return
@@ -105,7 +102,7 @@ export class AirQualityImportService {
         this.isImportRunning = true
 
         try {
-            const dates = (await this.getDatesToImport()).slice(0, limit)
+            const dates = await this.getDatesToImport()
 
             if (!dates.length) {
                 return
@@ -139,9 +136,9 @@ export class AirQualityImportService {
                 continue
             }
 
-            const location = this.dataValidator.resolveCityLocation(latitude, longitude)
+            const matchedCity = this.dataValidator.resolveCity(latitude, longitude)
 
-            if (!location) {
+            if (!matchedCity) {
                 continue
             }
 
@@ -151,7 +148,7 @@ export class AirQualityImportService {
                 continue
             }
 
-            const city = location.city.name
+            const city = matchedCity.name
 
             const cityAggregation = dailyAggregations.get(city) ?? {
                 city,

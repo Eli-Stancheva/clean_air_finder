@@ -169,43 +169,41 @@ describe(AirQualityDataValidator, () => {
         })
     })
 
-    describe('resolveCityLocation', () => {
+    describe('resolveCity', () => {
         it('should resolve valid coordinates to Sofia', () => {
-            const result = validator.resolveCityLocation('42.6977', '23.3219')
+            const result = validator.resolveCity('42.6977', '23.3219')
 
-            expect(result).toEqual({
-                latitude: 42.6977,
-                longitude: 23.3219,
-                city: CITIES.find(city => city.name === 'Sofia')
-            })
+            expect(result).toEqual(
+                CITIES.find(city => city.name === 'Sofia')
+            )
         })
 
         it('should reject empty latitude', () => {
-            expect(validator.resolveCityLocation('', '23.3219')).toBeNull()
+            expect(validator.resolveCity('', '23.3219')).toBeNull()
         })
 
         it('should reject empty longitude', () => {
-            expect(validator.resolveCityLocation('42.6977', '')).toBeNull()
+            expect(validator.resolveCity('42.6977', '')).toBeNull()
         })
 
         it('should reject whitespace coordinates', () => {
-            expect(validator.resolveCityLocation(' ', '23.3219')).toBeNull()
+            expect(validator.resolveCity(' ', '23.3219')).toBeNull()
         })
 
         it('should reject non-numeric coordinates', () => {
-            expect(validator.resolveCityLocation('abc', '23.3219')).toBeNull()
+            expect(validator.resolveCity('abc', '23.3219')).toBeNull()
         })
 
         it('should reject invalid latitude', () => {
-            expect(validator.resolveCityLocation('91', '23.3219')).toBeNull()
+            expect(validator.resolveCity('91', '23.3219')).toBeNull()
         })
 
         it('should reject invalid longitude', () => {
-            expect(validator.resolveCityLocation('42.6977', '181')).toBeNull()
+            expect(validator.resolveCity('42.6977', '181')).toBeNull()
         })
 
         it('should reject locations outside all supported cities', () => {
-            expect(validator.resolveCityLocation('0', '0')).toBeNull()
+            expect(validator.resolveCity('0', '0')).toBeNull()
         })
     })
 
